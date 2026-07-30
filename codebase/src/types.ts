@@ -7,6 +7,7 @@ export interface DocPage {
 
 export interface StoredDocument {
   docId: string;
+  backendLectureId?: string;
   fileName: string;
   type: DocType;
   pages: DocPage[];
@@ -23,6 +24,7 @@ export interface UploadResponsePage {
 
 export interface UploadResponse {
   docId: string;
+  backendLectureId?: string;
   fileName: string;
   type: DocType;
   pageCount: number;
@@ -33,17 +35,24 @@ export interface UploadResponse {
 export interface ChatRequestBody {
   docId: string;
   message: string;
-  /** The page currently shown in the viewer — used as the implied page
-   * when the message doesn't name one explicitly (e.g. "summarize this
-   * slide", "what does this say"). */
+  /** Current viewer page; used when the message does not name a page/slide. */
   currentPage?: number;
+}
+
+export interface ToolCallTrace {
+  step: number;
+  actor: "system" | "agent" | "tool";
+  tool: string;
+  inputSummary: string;
+  outputSummary: string;
+  status: "ok" | "skipped" | "error";
 }
 
 export interface ChatResponseBody {
   reply: string;
   citedPages: number[];
   invalidPages: number[];
-  /** True when no page number was named and the reply fell back to
-   * `currentPage` — lets the UI make that implicit choice visible. */
+  cacheHit?: boolean;
+  toolCalls?: ToolCallTrace[];
   usedCurrentPage?: boolean;
 }

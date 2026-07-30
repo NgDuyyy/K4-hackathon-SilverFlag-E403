@@ -43,8 +43,10 @@ export async function POST(request: NextRequest) {
   }
 
   const docId = uuidv4();
+  const backendLectureId = await uploadToBackend(file.name, file.type, buffer);
   const doc: StoredDocument = {
     docId,
+    backendLectureId,
     fileName: file.name,
     type,
     pages,
@@ -56,6 +58,7 @@ export async function POST(request: NextRequest) {
 
   const response: UploadResponse = {
     docId,
+    backendLectureId,
     fileName: file.name,
     type,
     pageCount: pages.length,
@@ -64,4 +67,35 @@ export async function POST(request: NextRequest) {
   };
 
   return NextResponse.json(response);
+}
+
+async function uploadToBackend(
+  fileName: string,
+  mimeType: string,
+  buffer: Buffer
+): Promise<string | undefined> {
+  const backendUrl = process.env.AI_BACKEND_URL || "http://127.0.0.1:8000";
+  const lower = fileName.toLowerCase();
+  if (!lower.endsWith(".pdf") && !lower.endsWith(".pptx")) return undefined;
+
+  try {
+    const formData = new FormData();
+    formData.append(
+      "file",
+      new Blob([new Uint8Array(buffer)], {
+        type: mimeType || "application/octet-stream",
+      }),
+      fileName
+    );
+    const res = await fetch(`${backendUrl}/api/lectures/upload`, {
+      method: "POST",
+      body: formData,
+    });
+    if (!res.ok) return undefined;
+    const data = await res.json();
+    return typeof data.lecture_id === "string" ? data.lecture_id : undefined;
+  } catch (err) {
+    console.warn("Lecture backend upload unavailable; using local fallback.", err);
+    return undefined;
+  }
 }

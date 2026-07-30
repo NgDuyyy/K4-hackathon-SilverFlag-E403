@@ -1,13 +1,51 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import DocumentViewer from "@/components/DocumentViewer";
 import ChatPanel from "@/components/ChatPanel";
 import type { UploadResponse } from "@/types";
 
+const SESSION_KEY = "smart-lecture-current-document";
+
+interface SavedSession {
+  doc: UploadResponse;
+  currentPage: number;
+}
+
 export default function Home() {
   const [doc, setDoc] = useState<UploadResponse | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
+  const [hasRestored, setHasRestored] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(SESSION_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as SavedSession;
+        if (saved.doc?.docId && saved.doc.pageCount > 0) {
+          setDoc(saved.doc);
+          setCurrentPage(clampPage(saved.currentPage, saved.doc.pageCount));
+        }
+      }
+    } catch {
+      window.localStorage.removeItem(SESSION_KEY);
+    } finally {
+      setHasRestored(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hasRestored) return;
+    if (!doc) {
+      window.localStorage.removeItem(SESSION_KEY);
+      return;
+    }
+    const saved: SavedSession = {
+      doc,
+      currentPage: clampPage(currentPage, doc.pageCount),
+    };
+    window.localStorage.setItem(SESSION_KEY, JSON.stringify(saved));
+  }, [currentPage, doc, hasRestored]);
 
   function handleUploaded(uploaded: UploadResponse) {
     setDoc(uploaded);
@@ -17,6 +55,7 @@ export default function Home() {
   function handleReset() {
     setDoc(null);
     setCurrentPage(1);
+    window.localStorage.removeItem(SESSION_KEY);
   }
 
   return (
@@ -61,4 +100,9 @@ export default function Home() {
       </main>
     </div>
   );
+}
+
+function clampPage(page: number, pageCount: number) {
+  if (!Number.isFinite(page)) return 1;
+  return Math.min(Math.max(1, page), pageCount);
 }

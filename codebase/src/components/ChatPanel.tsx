@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { ChatResponseBody, UploadResponse } from "@/types";
+import type { ChatResponseBody, ToolCallTrace, UploadResponse } from "@/types";
 import { genId } from "@/lib/id";
 
 interface Message {
@@ -9,6 +9,7 @@ interface Message {
   role: "user" | "assistant";
   content: string;
   citedPages?: number[];
+  toolCalls?: ToolCallTrace[];
   isError?: boolean;
 }
 
@@ -89,6 +90,7 @@ export default function ChatPanel({ doc, currentPage }: Props) {
           role: "assistant",
           content: chatData.reply,
           citedPages: chatData.citedPages,
+          toolCalls: chatData.toolCalls,
         },
       ]);
     } catch {
@@ -147,6 +149,44 @@ export default function ChatPanel({ doc, currentPage }: Props) {
                       Page {p}
                     </span>
                   ))}
+                </div>
+              )}
+              {m.toolCalls && m.toolCalls.length > 0 && (
+                <div className="mt-3 border-t border-slate-200 pt-2">
+                  <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    Tool trace
+                  </p>
+                  <div className="space-y-1.5">
+                    {m.toolCalls.map((call) => (
+                      <div
+                        key={`${m.id}-${call.step}-${call.tool}`}
+                        className="rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[11px] leading-snug text-slate-600"
+                      >
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-slate-800">
+                            {call.step}. {call.actor}.{call.tool}
+                          </span>
+                          <span
+                            className={`rounded px-1.5 py-0.5 font-medium ${
+                              call.status === "ok"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : call.status === "skipped"
+                                  ? "bg-amber-50 text-amber-700"
+                                  : "bg-red-50 text-red-700"
+                            }`}
+                          >
+                            {call.status}
+                          </span>
+                        </div>
+                        <p className="mt-1 break-words text-slate-500">
+                          In: {call.inputSummary}
+                        </p>
+                        <p className="break-words text-slate-500">
+                          Out: {call.outputSummary}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

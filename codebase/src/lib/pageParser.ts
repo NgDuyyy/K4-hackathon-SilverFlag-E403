@@ -1,16 +1,20 @@
 /**
- * Extracts the set of page numbers a chat message is asking about.
- * Supports: "page 3", "pages 2, 4, and 5", "p. 3", "slide 5", ranges
- * ("pages 2-5", "page 2 to 5"), and the Vietnamese equivalents ("trang 3",
- * "trang 2 và 5", "trang 2 đến 5", "slide số 5", "trang số 3") — VLearn's
- * tutor and its learners operate in Vietnamese, and lecture decks are
- * commonly referred to as "slide" rather than "trang"/"page".
+ * Extracts the set of page/slide numbers a chat message is asking about.
+ * Supports English and Vietnamese forms:
+ * - "page 3", "pages 2, 4, and 5", "p. 3"
+ * - "slide 5", "slides 6 7 8", "slide 6 và 8"
+ * - ranges such as "pages 2-5", "page 2 to 5", "trang 2 đến 5"
  */
 
-const NUM = `(?:\\d+\\s*(?:-|–|to|đến)\\s*\\d+|\\d+)`;
-const SEP = `(?:\\s*,\\s*(?:and\\s+|và\\s+)?|\\s+and\\s+|\\s+và\\s+|\\s*&\\s*)`;
+const RANGE_WORD = `(?:-|–|to|đến)`;
+const NUM = `(?:\\d+\\s*${RANGE_WORD}\\s*\\d+|\\d+)`;
+const SEP = `(?:\\s*(?:,|&|\\+)\\s*(?:and\\s+|và\\s+)?|\\s+(?:and|và)\\s+|\\s+)`;
 const PAGE_LIST_RE = new RegExp(
   `\\b(?:pages?|p\\.|trang|slides?)\\s*(?:số\\s+)?[:#]?\\s*(${NUM}(?:${SEP}${NUM})*)`,
+  "gi"
+);
+const NUMBER_TOKEN_RE = new RegExp(
+  `(\\d+)\\s*${RANGE_WORD}\\s*(\\d+)|(\\d+)`,
   "gi"
 );
 
@@ -24,21 +28,18 @@ export function parsePageNumbers(message: string): number[] {
   PAGE_LIST_RE.lastIndex = 0;
   while ((match = PAGE_LIST_RE.exec(lower)) !== null) {
     const listStr = match[1];
-    const segments = listStr
-      .split(/,|&|\band\b|\bvà\b/gi)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    NUMBER_TOKEN_RE.lastIndex = 0;
 
-    for (const seg of segments) {
-      const rangeMatch = seg.match(/^(\d+)\s*(?:-|–|to|đến)\s*(\d+)$/);
-      if (rangeMatch) {
-        const start = parseInt(rangeMatch[1], 10);
-        const end = parseInt(rangeMatch[2], 10);
+    let token: RegExpExecArray | null;
+    while ((token = NUMBER_TOKEN_RE.exec(listStr)) !== null) {
+      if (token[1] && token[2]) {
+        const start = parseInt(token[1], 10);
+        const end = parseInt(token[2], 10);
         if (start > 0 && end >= start && end - start < MAX_RANGE_SPAN) {
           for (let n = start; n <= end; n++) pages.add(n);
         }
       } else {
-        const n = parseInt(seg, 10);
+        const n = parseInt(token[3], 10);
         if (!Number.isNaN(n) && n > 0) pages.add(n);
       }
     }
