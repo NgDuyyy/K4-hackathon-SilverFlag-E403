@@ -32,11 +32,19 @@ export interface UploadResponse {
   hasRenderableFile: boolean;
 }
 
+export interface ChatMessageItem {
+  role: "user" | "assistant";
+  content: string;
+  citedPages?: number[];
+}
+
 export interface ChatRequestBody {
   docId: string;
   message: string;
   /** Current viewer page; used when the message does not name a page/slide. */
   currentPage?: number;
+  /** Conversation history for multi-turn dependency confirmation & context tracking. */
+  history?: ChatMessageItem[];
 }
 
 export interface ToolCallTrace {

@@ -1,0 +1,94 @@
+tools:
+  - name: get_lecture_outline
+    description: "Retrieve the full outline (all slide IDs and titles) of a lecture to understand its overall structure."
+    parameters:
+      type: object
+      properties:
+        lecture_id:
+          type: string
+          description: "Unique identifier of the lecture."
+      required:
+        - lecture_id
+
+  - name: search_slides_by_topic
+    description: "Search slides by topic query using vector embedding similarity or keyword matching."
+    parameters:
+      type: object
+      properties:
+        lecture_id:
+          type: string
+          description: "Unique identifier of the lecture."
+        query_text:
+          type: string
+          description: "Topic or phrase to search for."
+        top_k:
+          type: integer
+          description: "Number of top matching slides to return."
+          default: 5
+      required:
+        - lecture_id
+        - query_text
+
+  - name: check_slide_dependencies
+    description: "Check if selected slides require prerequisite context slides (e.g. definitions, formulas, concepts) that are not yet selected."
+    parameters:
+      type: object
+      properties:
+        lecture_id:
+          type: string
+          description: "Unique identifier of the lecture."
+        slide_ids:
+          type: array
+          items:
+            type: integer
+          description: "List of selected slide IDs."
+      required:
+        - lecture_id
+        - slide_ids
+
+  - name: get_slide_contents
+    description: "Fetch detailed slide content (raw text, visual description, speaker notes, keywords) for specific slide IDs."
+    parameters:
+      type: object
+      properties:
+        lecture_id:
+          type: string
+          description: "Unique identifier of the lecture."
+        slide_ids:
+          type: array
+          items:
+            type: integer
+          description: "List of slide IDs to fetch."
+      required:
+        - lecture_id
+        - slide_ids
+
+  - name: summarize_slides
+    description: "Generate a structured, grounded summary or study notes for the specified slide IDs."
+    parameters:
+      type: object
+      properties:
+        lecture_id:
+          type: string
+          description: "Unique identifier of the lecture."
+        slide_ids:
+          type: array
+          items:
+            type: integer
+          description: "List of slide IDs to summarize."
+        query:
+          type: string
+          description: "User question or prompt for the summary."
+        summary_mode:
+          type: string
+          enum: ["brief", "detailed", "study_notes"]
+          description: "Style of summary desired."
+          default: "study_notes"
+        output_language:
+          type: string
+          description: "Target language code (e.g. 'vi', 'en')."
+          default: "vi"
+      required:
+        - lecture_id
+        - slide_ids
+        - query

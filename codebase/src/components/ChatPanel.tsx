@@ -53,7 +53,8 @@ export default function ChatPanel({ doc, currentPage }: Props) {
       role: "user",
       content: text,
     };
-    setMessages((prev) => [...prev, userMessage]);
+    const updatedMessages = [...messages, userMessage];
+    setMessages(updatedMessages);
     setInput("");
     setSending(true);
 
@@ -65,6 +66,11 @@ export default function ChatPanel({ doc, currentPage }: Props) {
           docId: doc.docId,
           message: text,
           currentPage,
+          history: updatedMessages.map((m) => ({
+            role: m.role,
+            content: m.content,
+            citedPages: m.citedPages,
+          })),
         }),
       });
       const data = await res.json();

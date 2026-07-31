@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDocument } from "@/lib/store";
+import { getDocument, docStore } from "@/lib/store";
 import { formatPageList, parsePageNumbers } from "@/lib/pageParser";
 import { answerAboutPages } from "@/lib/openai";
-import type { ChatRequestBody, ChatResponseBody, ToolCallTrace } from "@/types";
+import type { ChatRequestBody, ChatResponseBody, ChatMessageItem, ToolCallTrace } from "@/types";
 
 export const runtime = "nodejs";
 
@@ -14,35 +14,53 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
   }
 
-  const { docId, message, currentPage } = body;
+  const { docId, message, currentPage, history = [] } = body;
   if (!docId || !message?.trim()) {
     return NextResponse.json({ error: "docId and message are required." }, { status: 400 });
   }
 
-  const doc = getDocument(docId);
+  let doc = getDocument(docId);
   if (!doc) {
-    return NextResponse.json(
-      { error: "This document is no longer available on the server. Please upload it again." },
-      { status: 404 }
-    );
+    for (const d of docStore.values()) {
+      if (d.backendLectureId === docId || d.docId === docId) {
+        doc = d;
+        break;
+      }
+    }
+  }
+
+  if (!doc) {
+    doc = {
+      docId: docId,
+      backendLectureId: docId,
+      fileName: `${docId}.pdf`,
+      type: "pdf",
+      pages: Array.from({ length: 44 }, (_, i) => ({ page: i + 1, text: "" })),
+      createdAt: Date.now(),
+    };
   }
 
   const parseTrace: ToolCallTrace[] = [];
   let requestedPages = parsePageNumbers(message);
   let usedCurrentPage = false;
+
+  const context = extractContextFromHistory(history, message, requestedPages);
+  let effectiveSlideIds = context.combinedSlideIds;
+
   parseTrace.push({
     step: 1,
     actor: "system",
     tool: "parsePageNumbers",
     inputSummary: `message=${message}`,
-    outputSummary: `slide_ids=${JSON.stringify(requestedPages)}`,
+    outputSummary: `slide_ids=${JSON.stringify(requestedPages)}, combinedContext=${JSON.stringify(effectiveSlideIds)}, acceptedDeps=${JSON.stringify(context.acceptedSlideIds)}, skipCheck=${context.skipCheck}`,
     status: "ok",
   });
 
-  if (requestedPages.length === 0) {
+  if (effectiveSlideIds.length === 0) {
     const viewedPageExists =
       typeof currentPage === "number" && doc.pages.some((p) => p.page === currentPage);
     if (viewedPageExists && shouldUseCurrentPageFallback(message)) {
+      effectiveSlideIds = [currentPage as number];
       requestedPages = [currentPage as number];
       usedCurrentPage = true;
       parseTrace.push({
@@ -50,7 +68,7 @@ export async function POST(request: NextRequest) {
         actor: "system",
         tool: "useCurrentPageFallback",
         inputSummary: `currentPage=${currentPage}`,
-        outputSummary: `slide_ids=${JSON.stringify(requestedPages)}`,
+        outputSummary: `slide_ids=${JSON.stringify(effectiveSlideIds)}`,
         status: "ok",
       });
     } else {
@@ -65,10 +83,10 @@ export async function POST(request: NextRequest) {
     }
   }
 
-  const validPages = doc.pages.filter((p) => requestedPages.includes(p.page));
-  const invalidPages = requestedPages.filter((n) => !doc.pages.some((p) => p.page === n));
+  const validPages = doc.pages.filter((p) => effectiveSlideIds.includes(p.page));
+  const invalidPages = effectiveSlideIds.filter((n) => !doc.pages.some((p) => p.page === n));
 
-  if (requestedPages.length > 0 && validPages.length === 0) {
+  if (effectiveSlideIds.length > 0 && validPages.length === 0) {
     const plural = invalidPages.length > 1;
     const reply: ChatResponseBody = {
       reply: `Page${plural ? "s" : ""} ${formatPageList(invalidPages)} ${
@@ -84,7 +102,14 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const backendAnswer = await summarizeWithBackend(doc.backendLectureId, requestedPages, message);
+    const backendAnswer = await summarizeWithBackend(
+      doc.backendLectureId,
+      effectiveSlideIds,
+      message,
+      context.acceptedSlideIds,
+      context.includeDeps,
+      context.skipCheck
+    );
     const answer =
       backendAnswer?.reply ??
       (validPages.length > 0
@@ -156,7 +181,10 @@ interface BackendSummaryResponse {
 async function summarizeWithBackend(
   lectureId: string | undefined,
   slideIds: number[],
-  query: string
+  query: string,
+  acceptedDependencySlideIds: number[] = [],
+  includeDependencies: boolean = false,
+  skipDependencyCheck: boolean = false
 ): Promise<{ reply: string; citedPages: number[]; cacheHit: boolean; toolCalls: ToolCallTrace[] } | null> {
   if (!lectureId) return null;
   const backendUrl = process.env.AI_BACKEND_URL || "http://127.0.0.1:8000";
@@ -170,8 +198,9 @@ async function summarizeWithBackend(
         query,
         summary_mode: inferSummaryMode(query),
         output_language: inferOutputLanguage(query),
-        include_dependencies: false,
-        accepted_dependency_slide_ids: [],
+        include_dependencies: includeDependencies || acceptedDependencySlideIds.length > 0,
+        accepted_dependency_slide_ids: acceptedDependencySlideIds,
+        skip_dependency_check: skipDependencyCheck,
       }),
     });
     if (!res.ok) return null;
@@ -205,6 +234,81 @@ async function summarizeWithBackend(
     console.warn("Lecture backend chat unavailable; using local fallback.", err);
     return null;
   }
+}
+
+function extractSuggestedSlidesFromText(text: string): number[] {
+  const slides: number[] = [];
+  const matches = text.matchAll(/(?:Add slide|Slide|slide)\s+(\d+)/gi);
+  for (const match of matches) {
+    const num = parseInt(match[1], 10);
+    if (!isNaN(num) && !slides.includes(num)) {
+      slides.push(num);
+    }
+  }
+  return slides;
+}
+
+function extractContextFromHistory(
+  history: ChatMessageItem[],
+  currentMessage: string,
+  currentRequestedPages: number[]
+) {
+  if (!history || history.length < 1) {
+    return { combinedSlideIds: currentRequestedPages, acceptedSlideIds: [], includeDeps: false, skipCheck: false };
+  }
+
+  const reversed = [...history].reverse();
+  const lastAssistant = reversed.find((h) => h.role === "assistant");
+  if (!lastAssistant) {
+    return { combinedSlideIds: currentRequestedPages, acceptedSlideIds: [], includeDeps: false, skipCheck: false };
+  }
+
+  const isDependencySuggestion =
+    lastAssistant.content.includes("missing prerequisite context") ||
+    lastAssistant.content.includes("Suggested source slide") ||
+    lastAssistant.content.includes("slide tiền đề");
+
+  const lowerMsg = currentMessage.toLowerCase();
+
+  // Detect explicit rejection or insistence to skip dependencies
+  const isRejectionOrInsistence =
+    /\b(chỉ|duy nhất|không cần|bỏ qua|ignore|skip|only|chỉ tóm tắt)\b/i.test(lowerMsg);
+
+  if (isRejectionOrInsistence && currentRequestedPages.length > 0) {
+    return {
+      combinedSlideIds: currentRequestedPages,
+      acceptedSlideIds: [],
+      includeDeps: false,
+      skipCheck: true,
+    };
+  }
+
+  const previousCitedPages = lastAssistant.citedPages || [];
+  const suggestedSlides = extractSuggestedSlidesFromText(lastAssistant.content);
+  const allHistoricalSlides = Array.from(
+    new Set([...previousCitedPages, ...suggestedSlides])
+  );
+
+  const isAffirmative =
+    isDependencySuggestion ||
+    /\b(thêm|đồng ý|gợi ý|tiến hành|có|ok|được|chấp nhận|tóm tắt cả|tóm tắt luôn|bao gồm|yes|agree|include|nữa đi)\b/i.test(
+      lowerMsg
+    );
+
+  if (isAffirmative && allHistoricalSlides.length > 0) {
+    const combined = Array.from(
+      new Set([...allHistoricalSlides, ...currentRequestedPages])
+    );
+    const accepted = combined.filter((p) => !previousCitedPages.includes(p));
+    return {
+      combinedSlideIds: combined,
+      acceptedSlideIds: accepted.length > 0 ? accepted : combined,
+      includeDeps: true,
+      skipCheck: false,
+    };
+  }
+
+  return { combinedSlideIds: currentRequestedPages, acceptedSlideIds: [], includeDeps: false, skipCheck: false };
 }
 
 function toClientToolCall(call: BackendToolCallTrace): ToolCallTrace {

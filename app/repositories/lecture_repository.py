@@ -29,6 +29,12 @@ def get_lecture(lecture_id: str) -> LectureRecord | None:
     return LectureRecord(**dict(row)) if row else None
 
 
+def list_all_lectures() -> list[LectureRecord]:
+    with get_connection() as conn:
+        rows = conn.execute("SELECT * FROM lectures ORDER BY updated_at DESC").fetchall()
+    return [LectureRecord(**dict(row)) for row in rows]
+
+
 def update_lecture_status(lecture_id: str, status: str, total_slides: int | None = None) -> None:
     with get_connection() as conn:
         if total_slides is None:

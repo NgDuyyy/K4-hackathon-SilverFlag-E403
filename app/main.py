@@ -10,7 +10,7 @@ from app.agents.coordinator import run_coordinator
 from app.config import get_settings
 from app.database import init_db
 from app.repositories.dependency_repository import list_dependencies
-from app.repositories.lecture_repository import get_lecture
+from app.repositories.lecture_repository import get_lecture, list_all_lectures
 from app.repositories.slide_repository import list_slides
 from app.schemas import (
     LectureUploadResponse,
@@ -42,6 +42,12 @@ def startup() -> None:
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/api/lectures")
+def list_lectures():
+    init_db()
+    return list_all_lectures()
 
 
 @app.post("/api/lectures/upload", response_model=LectureUploadResponse)

@@ -117,6 +117,7 @@ class SummarizeLectureRequest(BaseModel):
     output_language: str = "vi"
     include_dependencies: bool = False
     accepted_dependency_slide_ids: list[int] = Field(default_factory=list)
+    skip_dependency_check: bool = False
 
 
 class SummarizeSlidesInput(BaseModel):

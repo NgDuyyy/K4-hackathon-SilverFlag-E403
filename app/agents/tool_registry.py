@@ -1,11 +1,136 @@
+from __future__ import annotations
+
+from pathlib import Path
+
 from app.tools.check_dependencies import check_slide_dependencies
+from app.tools.get_lecture_outline import get_lecture_outline
 from app.tools.get_slide_contents import get_slide_contents
 from app.tools.search_slides import search_slides_by_topic
 from app.tools.summarize_slides import summarize_slides
 
 TOOLS = {
+    "get_lecture_outline": get_lecture_outline,
     "search_slides_by_topic": search_slides_by_topic,
     "check_slide_dependencies": check_slide_dependencies,
     "get_slide_contents": get_slide_contents,
     "summarize_slides": summarize_slides,
 }
+
+
+def load_tool_yaml() -> list[dict]:
+    yaml_path = Path(__file__).parent / "tool.yaml"
+    if not yaml_path.exists():
+        return _fallback_tool_definitions()
+
+    try:
+        import yaml
+
+        with yaml_path.open("r", encoding="utf-8") as f:
+            data = yaml.safe_load(f)
+            return data.get("tools", [])
+    except Exception:
+        return _fallback_tool_definitions()
+
+
+def _fallback_tool_definitions() -> list[dict]:
+    return [
+        {
+            "name": "get_lecture_outline",
+            "description": "Retrieve the full outline (all slide IDs and titles) of a lecture to understand its overall structure.",
+            "parameters": {
+                "type": "object",
+                "properties": {"lecture_id": {"type": "string", "description": "Unique identifier of the lecture."}},
+                "required": ["lecture_id"],
+            },
+        },
+        {
+            "name": "search_slides_by_topic",
+            "description": "Search slides by topic query using vector embedding similarity or keyword matching.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "lecture_id": {"type": "string", "description": "Unique identifier of the lecture."},
+                    "query_text": {"type": "string", "description": "Topic or phrase to search for."},
+                    "top_k": {"type": "integer", "description": "Number of top matching slides to return.", "default": 5},
+                },
+                "required": ["lecture_id", "query_text"],
+            },
+        },
+        {
+            "name": "check_slide_dependencies",
+            "description": "Check if selected slides require prerequisite context slides that are not yet selected.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "lecture_id": {"type": "string", "description": "Unique identifier of the lecture."},
+                    "slide_ids": {
+                        "type": "array",
+                        "items": {"type": "integer"},
+                        "description": "List of selected slide IDs.",
+                    },
+                },
+                "required": ["lecture_id", "slide_ids"],
+            },
+        },
+        {
+            "name": "get_slide_contents",
+            "description": "Fetch detailed slide content (raw text, visual description, speaker notes, keywords) for specific slide IDs.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "lecture_id": {"type": "string", "description": "Unique identifier of the lecture."},
+                    "slide_ids": {
+                        "type": "array",
+                        "items": {"type": "integer"},
+                        "description": "List of slide IDs to fetch.",
+                    },
+                },
+                "required": ["lecture_id", "slide_ids"],
+            },
+        },
+        {
+            "name": "summarize_slides",
+            "description": "Generate a structured, grounded summary or study notes for the specified slide IDs.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "lecture_id": {"type": "string", "description": "Unique identifier of the lecture."},
+                    "slide_ids": {
+                        "type": "array",
+                        "items": {"type": "integer"},
+                        "description": "List of slide IDs to summarize.",
+                    },
+                    "query": {"type": "string", "description": "User question or prompt for the summary."},
+                    "summary_mode": {
+                        "type": "string",
+                        "enum": ["brief", "detailed", "study_notes"],
+                        "description": "Style of summary desired.",
+                        "default": "study_notes",
+                    },
+                    "output_language": {
+                        "type": "string",
+                        "description": "Target language code (e.g. 'vi', 'en').",
+                        "default": "vi",
+                    },
+                },
+                "required": ["lecture_id", "slide_ids", "query"],
+            },
+        },
+    ]
+
+
+def get_openai_tools_schema() -> list[dict]:
+    tools_def = load_tool_yaml()
+    openai_tools = []
+    for tool in tools_def:
+        openai_tools.append(
+            {
+                "type": "function",
+                "function": {
+                    "name": tool["name"],
+                    "description": tool.get("description", ""),
+                    "parameters": tool.get("parameters", {"type": "object", "properties": {}}),
+                },
+            }
+        )
+    return openai_tools
