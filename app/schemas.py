@@ -109,6 +109,11 @@ class SlideContentResult(BaseModel):
     slides: list[SlideRecord] = Field(default_factory=list)
 
 
+class ConversationTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+
+
 class SummarizeLectureRequest(BaseModel):
     lecture_id: str
     slide_ids: list[int] = Field(default_factory=list)
@@ -118,6 +123,9 @@ class SummarizeLectureRequest(BaseModel):
     include_dependencies: bool = False
     accepted_dependency_slide_ids: list[int] = Field(default_factory=list)
     skip_dependency_check: bool = False
+    # Prior chat turns (most recent last), so the LLM tool-calling agent has real
+    # multi-turn memory instead of relying solely on the client resending flags.
+    history: list[ConversationTurn] = Field(default_factory=list)
 
 
 class SummarizeSlidesInput(BaseModel):

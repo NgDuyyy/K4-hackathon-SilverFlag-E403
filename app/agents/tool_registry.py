@@ -2,18 +2,42 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from app.schemas import SummarizeSlidesInput
 from app.tools.check_dependencies import check_slide_dependencies
 from app.tools.get_lecture_outline import get_lecture_outline
 from app.tools.get_slide_contents import get_slide_contents
 from app.tools.search_slides import search_slides_by_topic
 from app.tools.summarize_slides import summarize_slides
 
+
+def _summarize_slides_tool(
+    lecture_id: str,
+    slide_ids: list[int],
+    query: str,
+    summary_mode: str = "study_notes",
+    output_language: str = "vi",
+):
+    """Adapter: the OpenAI tool schema exposes flat kwargs, but summarize_slides()
+    takes a single SummarizeSlidesInput. Without this adapter, every LLM-issued
+    call to this tool raises TypeError and the whole agent run is silently
+    discarded by the outer fallback in coordinator.py."""
+    return summarize_slides(
+        SummarizeSlidesInput(
+            lecture_id=lecture_id,
+            slide_ids=slide_ids,
+            query=query,
+            summary_mode=summary_mode,
+            output_language=output_language,
+        )
+    )
+
+
 TOOLS = {
     "get_lecture_outline": get_lecture_outline,
     "search_slides_by_topic": search_slides_by_topic,
     "check_slide_dependencies": check_slide_dependencies,
     "get_slide_contents": get_slide_contents,
-    "summarize_slides": summarize_slides,
+    "summarize_slides": _summarize_slides_tool,
 }
 
 

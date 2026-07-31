@@ -1,21 +1,25 @@
 from __future__ import annotations
 
+import logging
+
 from openai import OpenAI
 
 from app.config import get_settings
-from app.schemas import SummarizeSlidesInput, SummarizeSlidesOutput
+from app.schemas import GuardrailResult, SummarizeSlidesInput, SummarizeSlidesOutput
 from app.services.guardrail_service import extract_citations, validate_summary
 from app.tools.get_slide_contents import get_slide_contents
+
+logger = logging.getLogger(__name__)
 
 
 def summarize_slides(request: SummarizeSlidesInput) -> SummarizeSlidesOutput:
     contents = get_slide_contents(request.lecture_id, request.slide_ids)
     settings = get_settings()
     if settings.openai_api_key:
-        summary = _model_summary(request, contents.slides)
+        summary, guardrail = _model_summary_with_guardrail_retry(request, contents.slides)
     else:
         summary = _extractive_summary(request, contents.slides)
-    guardrail = validate_summary(summary, request.slide_ids)
+        guardrail = validate_summary(summary, request.slide_ids)
     return SummarizeSlidesOutput(
         summary=summary,
         slide_citations=extract_citations(summary),
@@ -23,8 +27,44 @@ def summarize_slides(request: SummarizeSlidesInput) -> SummarizeSlidesOutput:
     )
 
 
-def _model_summary(request: SummarizeSlidesInput, slides) -> str:
+def _model_summary_with_guardrail_retry(
+    request: SummarizeSlidesInput, slides
+) -> tuple[str, GuardrailResult]:
+    """Generate the grounded summary, and if the guardrail catches citations
+    outside the provided slide set, give the model one corrective retry instead
+    of just surfacing a warning on an ungrounded answer."""
     settings = get_settings()
+    client = OpenAI(api_key=settings.openai_api_key)
+    messages = _build_summary_messages(request, slides)
+
+    summary = _call_summary_model(client, settings, messages)
+    guardrail = validate_summary(summary, request.slide_ids)
+    if guardrail.ok:
+        return summary, guardrail
+
+    logger.info(
+        "Grounded summary for lecture_id=%s slide_ids=%s failed guardrail (%s); retrying once.",
+        request.lecture_id,
+        request.slide_ids,
+        guardrail.warnings,
+    )
+    messages.append({"role": "assistant", "content": summary})
+    messages.append(
+        {
+            "role": "user",
+            "content": (
+                f"Your previous answer cited slide(s) not present in the provided context. "
+                f"Only slides {request.slide_ids} were supplied. Rewrite the full answer using "
+                "ONLY those slide numbers in citations, and drop any claim you cannot ground in them."
+            ),
+        }
+    )
+    retried_summary = _call_summary_model(client, settings, messages)
+    retried_guardrail = validate_summary(retried_summary, request.slide_ids)
+    return retried_summary, retried_guardrail
+
+
+def _build_summary_messages(request: SummarizeSlidesInput, slides) -> list[dict[str, str]]:
     context = "\n\n".join(
         [
             "\n".join(
@@ -51,11 +91,14 @@ If content is missing or unreadable, say so clearly.
 Respond in language code: {request.output_language}.
 {mode_instruction}"""
     user = f"Student request: {request.query}\n\nSlides:\n{context}"
-    client = OpenAI(api_key=settings.openai_api_key)
+    return [{"role": "system", "content": system}, {"role": "user", "content": user}]
+
+
+def _call_summary_model(client: OpenAI, settings, messages: list[dict[str, str]]) -> str:
     response = client.chat.completions.create(
         model=settings.summary_model,
         max_tokens=1200,
-        messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
+        messages=messages,
     )
     return response.choices[0].message.content.strip()
 

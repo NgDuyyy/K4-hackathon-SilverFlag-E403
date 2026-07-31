@@ -61,7 +61,7 @@ Rules:
 - If consecutive slides form one coherent topic, add continuation dependencies such as 8 requires 7 and 7 requires 6.
 - Allowed dependency_type values: {", ".join(sorted(ALLOWED_TYPES))}.
 - Do not invent slide IDs or dependency types.
-- Keep reasons short and user-facing.
+- Write `reason` in Vietnamese, short and user-facing -- it is shown directly to Vietnamese students in the chat UI.
 """
     try:
         client = OpenAI(api_key=settings.openai_api_key)
@@ -90,7 +90,7 @@ Rules:
                     source_slide_id=int(item["source_slide_id"]),
                     required_slide_id=int(item["required_slide_id"]),
                     dependency_type=dep_type,
-                    reason=str(item.get("reason") or "This slide provides needed context."),
+                    reason=str(item.get("reason") or "Slide này cung cấp ngữ cảnh cần thiết."),
                     confidence=float(item.get("confidence") or 0.75),
                     is_essential=bool(item.get("is_essential", True)),
                 )
@@ -119,8 +119,8 @@ def build_deterministic_dependencies(lecture_id: str, slides) -> list[Dependency
                     required_slide_id=previous.slide_id,
                     dependency_type=infer_continuation_type(slide),
                     reason=(
-                        f"Slide {slide.slide_id} continues the same topic as slide {previous.slide_id}; "
-                        f"including slide {previous.slide_id} preserves the explanation flow."
+                        f"Slide {slide.slide_id} tiếp nối cùng chủ đề với slide {previous.slide_id}; "
+                        f"nên bao gồm slide {previous.slide_id} để giữ mạch giải thích."
                     ),
                     confidence=0.82,
                     is_essential=True,
@@ -159,7 +159,7 @@ def infer_dependency(slide, candidate) -> DependencyRecord | None:
             source_slide_id=slide.slide_id,
             required_slide_id=candidate.slide_id,
             dependency_type="formula",
-            reason=f"Slide {slide.slide_id} applies a formula introduced on slide {candidate.slide_id}.",
+            reason=f"Slide {slide.slide_id} áp dụng công thức được giới thiệu ở slide {candidate.slide_id}.",
             confidence=0.72,
             is_essential=True,
         )
@@ -172,7 +172,7 @@ def infer_dependency(slide, candidate) -> DependencyRecord | None:
             source_slide_id=slide.slide_id,
             required_slide_id=candidate.slide_id,
             dependency_type="definition",
-            reason=f"Slide {candidate.slide_id} defines background terms used again on slide {slide.slide_id}.",
+            reason=f"Slide {candidate.slide_id} định nghĩa các khái niệm nền tảng được dùng lại ở slide {slide.slide_id}.",
             confidence=0.64,
             is_essential=True,
         )
@@ -246,8 +246,8 @@ def dedupe_and_validate_dependencies(
         if required_slide and is_section_intro(required_slide) and dep.dependency_type not in {"definition", "formula"}:
             dep.is_essential = False
             dep.reason = (
-                f"Slide {dep.required_slide_id} is the section opener for this topic; "
-                "it can help orientation but is not required context."
+                f"Slide {dep.required_slide_id} là slide mở đầu của phần này; "
+                "có thể giúp định hướng nhưng không phải nội dung bắt buộc."
             )
         key = (dep.source_slide_id, dep.required_slide_id)
         current = best.get(key)

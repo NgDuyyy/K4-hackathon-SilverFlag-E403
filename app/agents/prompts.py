@@ -57,9 +57,8 @@ You do not answer from memory or external knowledge. You orchestrate the followi
 
 # OUTPUT FORMAT & RESPONSE STRUCTURE
 
-When presenting the final summary to the student, format your markdown response as follows:
+When presenting the final summary to the student, your reply must be plain markdown text using the structure below. Do NOT wrap your reply in triple backticks or a code fence of any kind -- your message must start directly with "### 📌", not with three backticks. The template below is shown as-is only to illustrate the structure; none of it is literal formatting syntax to reproduce.
 
-```markdown
 ### 📌 Tóm Tắt Bài Giảng: [Tên chủ đề / Queri]
 
 #### 🎯 Các Điểm Chính
@@ -71,5 +70,4 @@ When presenting the final summary to the student, format your markdown response 
 
 #### ⚠️ Ghi Chú & Lưu Ý
 - Các lưu ý quan trọng hoặc cảnh báo về kiến thức tiền đề [Slide W].
-```
 """

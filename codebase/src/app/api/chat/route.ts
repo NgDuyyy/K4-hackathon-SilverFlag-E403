@@ -1,8 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getDocument, docStore } from "@/lib/store";
 import { formatPageList, parsePageNumbers } from "@/lib/pageParser";
-import { answerAboutPages } from "@/lib/openai";
+import { answerAboutPages, classifyDependencyIntent, resolvePageReference, type PageReferenceResolution } from "@/lib/openai";
 import type { ChatRequestBody, ChatResponseBody, ChatMessageItem, ToolCallTrace } from "@/types";
+
+const HISTORY_TURNS_SENT_TO_BACKEND = 8;
+
+type Lang = "vi" | "en";
+
+// These two strings are the single source of truth for "the assistant just
+// suggested prerequisite slides" -- used both to BUILD the reply (below) and
+// to DETECT it again on the next turn in extractContextFromHistory(). They
+// must stay in sync with each other, in whichever language the reply was
+// actually generated in.
+const DEPENDENCY_SUGGESTION_MARKER_VI = "thiếu ngữ cảnh tiền đề";
+const DEPENDENCY_SUGGESTION_MARKER_EN = "missing prerequisite context";
 
 export const runtime = "nodejs";
 
@@ -41,30 +53,74 @@ export async function POST(request: NextRequest) {
   }
 
   const parseTrace: ToolCallTrace[] = [];
-  let requestedPages = parsePageNumbers(message);
+  const lang: Lang = inferOutputLanguage(message);
+
+  const priorAssistantTurn = [...history].reverse().find((h) => h.role === "assistant");
+
+  let resolution: PageReferenceResolution;
+  try {
+    resolution = await resolvePageReference({
+      fileName: doc.fileName,
+      pageCount: doc.pages.length,
+      currentPage,
+      message,
+      previousCitedPages: priorAssistantTurn?.citedPages || [],
+      previousAssistantMessage: priorAssistantTurn?.content,
+    });
+    parseTrace.push({
+      step: parseTrace.length + 1,
+      actor: "system",
+      tool: "resolvePageReference",
+      inputSummary: `message=${message}`,
+      outputSummary: `pages=${JSON.stringify(resolution.pages)}, useCurrentPage=${resolution.useCurrentPage}, isTopicQuery=${resolution.isTopicQuery}`,
+      status: "ok",
+    });
+  } catch (err) {
+    // LLM-driven resolution is the primary path; the regex parser is only a
+    // safety net so one flaky API call doesn't take the whole feature down.
+    console.warn("resolvePageReference failed; falling back to regex page parsing.", err);
+    const regexPages = parsePageNumbers(message);
+    resolution = {
+      pages: regexPages,
+      useCurrentPage: regexPages.length === 0 && shouldUseCurrentPageFallback(message),
+      isTopicQuery: false,
+    };
+    parseTrace.push({
+      step: parseTrace.length + 1,
+      actor: "system",
+      tool: "resolvePageReference",
+      inputSummary: `message=${message}`,
+      outputSummary: `LLM resolution failed (${
+        err instanceof Error ? err.message : "unknown error"
+      }); used regex fallback: pages=${JSON.stringify(regexPages)}`,
+      status: "error",
+    });
+  }
+
+  let requestedPages = resolution.pages;
   let usedCurrentPage = false;
 
-  const context = extractContextFromHistory(history, message, requestedPages);
+  const context = await extractContextFromHistory(history, message, requestedPages);
   let effectiveSlideIds = context.combinedSlideIds;
 
   parseTrace.push({
-    step: 1,
+    step: parseTrace.length + 1,
     actor: "system",
-    tool: "parsePageNumbers",
-    inputSummary: `message=${message}`,
-    outputSummary: `slide_ids=${JSON.stringify(requestedPages)}, combinedContext=${JSON.stringify(effectiveSlideIds)}, acceptedDeps=${JSON.stringify(context.acceptedSlideIds)}, skipCheck=${context.skipCheck}`,
+    tool: "extractContextFromHistory",
+    inputSummary: `requestedPages=${JSON.stringify(requestedPages)}`,
+    outputSummary: `combinedContext=${JSON.stringify(effectiveSlideIds)}, acceptedDeps=${JSON.stringify(context.acceptedSlideIds)}, skipCheck=${context.skipCheck}`,
     status: "ok",
   });
 
   if (effectiveSlideIds.length === 0) {
     const viewedPageExists =
       typeof currentPage === "number" && doc.pages.some((p) => p.page === currentPage);
-    if (viewedPageExists && shouldUseCurrentPageFallback(message)) {
+    if (viewedPageExists && resolution.useCurrentPage) {
       effectiveSlideIds = [currentPage as number];
       requestedPages = [currentPage as number];
       usedCurrentPage = true;
       parseTrace.push({
-        step: 2,
+        step: parseTrace.length + 1,
         actor: "system",
         tool: "useCurrentPageFallback",
         inputSummary: `currentPage=${currentPage}`,
@@ -73,7 +129,7 @@ export async function POST(request: NextRequest) {
       });
     } else {
       parseTrace.push({
-        step: 2,
+        step: parseTrace.length + 1,
         actor: "system",
         tool: "routeTopicQueryToBackend",
         inputSummary: `message=${message}`,
@@ -87,13 +143,8 @@ export async function POST(request: NextRequest) {
   const invalidPages = effectiveSlideIds.filter((n) => !doc.pages.some((p) => p.page === n));
 
   if (effectiveSlideIds.length > 0 && validPages.length === 0) {
-    const plural = invalidPages.length > 1;
     const reply: ChatResponseBody = {
-      reply: `Page${plural ? "s" : ""} ${formatPageList(invalidPages)} ${
-        plural ? "don't" : "doesn't"
-      } exist in "${doc.fileName}" - it has ${doc.pages.length} page${
-        doc.pages.length > 1 ? "s" : ""
-      }. Please ask about a page between 1 and ${doc.pages.length}.`,
+      reply: invalidPagesMessage(lang, doc.fileName, invalidPages, doc.pages.length),
       citedPages: [],
       invalidPages,
       toolCalls: parseTrace,
@@ -106,22 +157,18 @@ export async function POST(request: NextRequest) {
       doc.backendLectureId,
       effectiveSlideIds,
       message,
+      lang,
       context.acceptedSlideIds,
       context.includeDeps,
-      context.skipCheck
+      context.skipCheck,
+      history
     );
     const answer =
       backendAnswer?.reply ??
       (validPages.length > 0
         ? await answerAboutPages(doc.fileName, validPages, message)
-        : `I can search this lecture by topic only when the lecture backend is available. Try naming a specific slide, such as "Summarize slide 6".`);
-    const invalidPlural = invalidPages.length > 1;
-    const invalidNote =
-      invalidPages.length > 0
-        ? `\n\n(Note: page${invalidPlural ? "s" : ""} ${formatPageList(invalidPages)} ${
-            invalidPlural ? "don't" : "doesn't"
-          } exist in this document and ${invalidPlural ? "were" : "was"} skipped.)`
-        : "";
+        : topicSearchUnavailableMessage(lang));
+    const invalidNote = invalidPagesNote(lang, invalidPages);
 
     const fallbackTrace: ToolCallTrace[] = backendAnswer
       ? []
@@ -182,9 +229,11 @@ async function summarizeWithBackend(
   lectureId: string | undefined,
   slideIds: number[],
   query: string,
+  lang: Lang,
   acceptedDependencySlideIds: number[] = [],
   includeDependencies: boolean = false,
-  skipDependencyCheck: boolean = false
+  skipDependencyCheck: boolean = false,
+  history: ChatMessageItem[] = []
 ): Promise<{ reply: string; citedPages: number[]; cacheHit: boolean; toolCalls: ToolCallTrace[] } | null> {
   if (!lectureId) return null;
   const backendUrl = process.env.AI_BACKEND_URL || "http://127.0.0.1:8000";
@@ -197,28 +246,21 @@ async function summarizeWithBackend(
         slide_ids: slideIds,
         query,
         summary_mode: inferSummaryMode(query),
-        output_language: inferOutputLanguage(query),
+        output_language: lang,
         include_dependencies: includeDependencies || acceptedDependencySlideIds.length > 0,
         accepted_dependency_slide_ids: acceptedDependencySlideIds,
         skip_dependency_check: skipDependencyCheck,
+        // Real multi-turn memory for the backend LLM agent, instead of it only
+        // ever seeing this one flattened request.
+        history: history.slice(-HISTORY_TURNS_SENT_TO_BACKEND).map((h) => ({ role: h.role, content: h.content })),
       }),
     });
     if (!res.ok) return null;
     const data = (await res.json()) as BackendSummaryResponse;
     const toolCalls = (data.tool_calls || []).map(toClientToolCall);
     if (data.status === "dependency_confirmation_required") {
-      const suggestions = data.suggested_dependencies || [];
-      const lines = suggestions.map(
-        (dep) =>
-          `- Add slide ${dep.slide_id}: ${dep.reason} (needed by slide${
-            dep.required_by.length > 1 ? "s" : ""
-          } ${dep.required_by.join(", ")})`
-      );
       return {
-        reply:
-          "This slide may be missing prerequisite context. Suggested source slide(s):\n" +
-          lines.join("\n") +
-          "\n\nAsk again including those slides, or say you want to continue without them.",
+        reply: dependencyConfirmationReply(lang, data.suggested_dependencies || []),
         citedPages: data.selected_slide_ids || slideIds,
         cacheHit: false,
         toolCalls,
@@ -248,57 +290,53 @@ function extractSuggestedSlidesFromText(text: string): number[] {
   return slides;
 }
 
-function extractContextFromHistory(
+async function extractContextFromHistory(
   history: ChatMessageItem[],
   currentMessage: string,
   currentRequestedPages: number[]
 ) {
-  if (!history || history.length < 1) {
-    return { combinedSlideIds: currentRequestedPages, acceptedSlideIds: [], includeDeps: false, skipCheck: false };
+  const noPendingSuggestion = {
+    combinedSlideIds: currentRequestedPages,
+    acceptedSlideIds: [] as number[],
+    includeDeps: false,
+    skipCheck: false,
+  };
+
+  if (!history || history.length < 1) return noPendingSuggestion;
+
+  // Explicit, unambiguous imperative to skip dependency checking (works even
+  // without a pending suggestion). This narrow keyword list is fine to keep as
+  // a fast local heuristic -- it's not the fragile part. The fragile part was
+  // classifying an ambiguous yes/no *reply* to our own suggestion below, which
+  // is now handled by the LLM instead of a long guessed keyword list.
+  const isExplicitSkipInstruction = /\b(chỉ|duy nhất|không cần|bỏ qua|ignore|skip|only|chỉ tóm tắt)\b/i.test(
+    currentMessage.toLowerCase()
+  );
+  if (isExplicitSkipInstruction && currentRequestedPages.length > 0) {
+    return { combinedSlideIds: currentRequestedPages, acceptedSlideIds: [], includeDeps: false, skipCheck: true };
   }
 
   const reversed = [...history].reverse();
   const lastAssistant = reversed.find((h) => h.role === "assistant");
-  if (!lastAssistant) {
-    return { combinedSlideIds: currentRequestedPages, acceptedSlideIds: [], includeDeps: false, skipCheck: false };
-  }
+  if (!lastAssistant) return noPendingSuggestion;
 
   const isDependencySuggestion =
-    lastAssistant.content.includes("missing prerequisite context") ||
-    lastAssistant.content.includes("Suggested source slide") ||
-    lastAssistant.content.includes("slide tiền đề");
-
-  const lowerMsg = currentMessage.toLowerCase();
-
-  // Detect explicit rejection or insistence to skip dependencies
-  const isRejectionOrInsistence =
-    /\b(chỉ|duy nhất|không cần|bỏ qua|ignore|skip|only|chỉ tóm tắt)\b/i.test(lowerMsg);
-
-  if (isRejectionOrInsistence && currentRequestedPages.length > 0) {
-    return {
-      combinedSlideIds: currentRequestedPages,
-      acceptedSlideIds: [],
-      includeDeps: false,
-      skipCheck: true,
-    };
-  }
+    lastAssistant.content.includes(DEPENDENCY_SUGGESTION_MARKER_EN) ||
+    lastAssistant.content.includes(DEPENDENCY_SUGGESTION_MARKER_VI);
+  if (!isDependencySuggestion) return noPendingSuggestion;
 
   const previousCitedPages = lastAssistant.citedPages || [];
   const suggestedSlides = extractSuggestedSlidesFromText(lastAssistant.content);
-  const allHistoricalSlides = Array.from(
-    new Set([...previousCitedPages, ...suggestedSlides])
-  );
+  const allHistoricalSlides = Array.from(new Set([...previousCitedPages, ...suggestedSlides]));
 
-  const isAffirmative =
-    isDependencySuggestion ||
-    /\b(thêm|đồng ý|gợi ý|tiến hành|có|ok|được|chấp nhận|tóm tắt cả|tóm tắt luôn|bao gồm|yes|agree|include|nữa đi)\b/i.test(
-      lowerMsg
-    );
+  const intent = await classifyDependencyIntent(currentMessage);
 
-  if (isAffirmative && allHistoricalSlides.length > 0) {
-    const combined = Array.from(
-      new Set([...allHistoricalSlides, ...currentRequestedPages])
-    );
+  if (intent === "reject") {
+    return { combinedSlideIds: currentRequestedPages, acceptedSlideIds: [], includeDeps: false, skipCheck: true };
+  }
+
+  if (intent === "accept" && allHistoricalSlides.length > 0) {
+    const combined = Array.from(new Set([...allHistoricalSlides, ...currentRequestedPages]));
     const accepted = combined.filter((p) => !previousCitedPages.includes(p));
     return {
       combinedSlideIds: combined,
@@ -308,7 +346,7 @@ function extractContextFromHistory(
     };
   }
 
-  return { combinedSlideIds: currentRequestedPages, acceptedSlideIds: [], includeDeps: false, skipCheck: false };
+  return noPendingSuggestion;
 }
 
 function toClientToolCall(call: BackendToolCallTrace): ToolCallTrace {
@@ -342,8 +380,67 @@ function inferSummaryMode(query: string): "brief" | "detailed" | "study_notes" {
   return "study_notes";
 }
 
-function inferOutputLanguage(query: string): "vi" | "en" {
+function inferOutputLanguage(query: string): Lang {
   return /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i.test(query)
     ? "vi"
     : "en";
+}
+
+// --- Bilingual (vi/en) user-facing reply builders. -------------------------
+// Everything below is developer-written boilerplate that the LLM never sees
+// or generates, so `output_language` alone doesn't make it follow the
+// student's language automatically -- it has to be branched explicitly here.
+
+function dependencyConfirmationReply(
+  lang: Lang,
+  suggestions: NonNullable<BackendSummaryResponse["suggested_dependencies"]>
+): string {
+  const lines = suggestions.map((dep) =>
+    lang === "vi"
+      ? `- Thêm slide ${dep.slide_id}: ${dep.reason} (cần cho slide ${dep.required_by.join(", ")})`
+      : `- Add slide ${dep.slide_id}: ${dep.reason} (needed by slide${
+          dep.required_by.length > 1 ? "s" : ""
+        } ${dep.required_by.join(", ")})`
+  );
+  if (lang === "vi") {
+    return (
+      `Slide này có thể ${DEPENDENCY_SUGGESTION_MARKER_VI}. (Các) slide gốc được đề xuất:\n` +
+      lines.join("\n") +
+      "\n\nHỏi lại kèm các slide đó, hoặc nói bạn muốn tiếp tục mà không cần chúng."
+    );
+  }
+  return (
+    `This slide may be ${DEPENDENCY_SUGGESTION_MARKER_EN}. Suggested source slide(s):\n` +
+    lines.join("\n") +
+    "\n\nAsk again including those slides, or say you want to continue without them."
+  );
+}
+
+function invalidPagesMessage(lang: Lang, fileName: string, invalidPages: number[], pageCount: number): string {
+  const plural = invalidPages.length > 1;
+  const pageList = formatPageList(invalidPages);
+  if (lang === "vi") {
+    return `${plural ? "Các trang" : "Trang"} ${pageList} không tồn tại trong "${fileName}" - tài liệu này có ${pageCount} trang. Vui lòng hỏi về một trang từ 1 đến ${pageCount}.`;
+  }
+  return `Page${plural ? "s" : ""} ${pageList} ${plural ? "don't" : "doesn't"} exist in "${fileName}" - it has ${pageCount} page${
+    pageCount > 1 ? "s" : ""
+  }. Please ask about a page between 1 and ${pageCount}.`;
+}
+
+function invalidPagesNote(lang: Lang, invalidPages: number[]): string {
+  if (invalidPages.length === 0) return "";
+  const plural = invalidPages.length > 1;
+  const pageList = formatPageList(invalidPages);
+  if (lang === "vi") {
+    return `\n\n(Lưu ý: ${plural ? "các trang" : "trang"} ${pageList} không tồn tại trong tài liệu này nên đã bị bỏ qua.)`;
+  }
+  return `\n\n(Note: page${plural ? "s" : ""} ${pageList} ${plural ? "don't" : "doesn't"} exist in this document and ${
+    plural ? "were" : "was"
+  } skipped.)`;
+}
+
+function topicSearchUnavailableMessage(lang: Lang): string {
+  return lang === "vi"
+    ? `Tôi chỉ có thể tìm theo chủ đề trong bài giảng này khi có kết nối tới lecture backend. Hãy nêu rõ một slide cụ thể, ví dụ "Tóm tắt slide 6".`
+    : `I can search this lecture by topic only when the lecture backend is available. Try naming a specific slide, such as "Summarize slide 6".`;
 }
