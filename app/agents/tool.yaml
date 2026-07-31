@@ -1,6 +1,6 @@
 tools:
   - name: get_lecture_outline
-    description: "Retrieve the full outline (all slide IDs and titles) of a lecture to understand its overall structure."
+    description: "Retrieve the full outline (all slide IDs and titles) of a lecture to understand its overall structure. Also call this first when the student asks to summarize the ENTIRE lecture / all slides, to get the complete slide_id list to use as your working set for check_slide_dependencies and summarize_slides."
     parameters:
       type: object
       properties:
@@ -11,7 +11,7 @@ tools:
         - lecture_id
 
   - name: search_slides_by_topic
-    description: "Search slides by topic query using vector embedding similarity or keyword matching."
+    description: "Search slides by topic query using a hybrid of vector embedding similarity (semantic/paraphrase matches) and BM25 keyword ranking (exact terms, codes, formulas), fused by rank. Use this whenever the student names a topic/concept instead of explicit slide numbers."
     parameters:
       type: object
       properties:

@@ -259,8 +259,17 @@ async function summarizeWithBackend(
     const data = (await res.json()) as BackendSummaryResponse;
     const toolCalls = (data.tool_calls || []).map(toClientToolCall);
     if (data.status === "dependency_confirmation_required") {
+      const suggestions = data.suggested_dependencies || [];
+      // This reply embeds `reason` text the backend LLM generated (unlike the
+      // other boilerplate builders below, which are pure developer strings) --
+      // it was asked to write that in `output_language`, but that instruction
+      // isn't always followed. Rather than trust the student's own query
+      // wording and risk a mismatched "Thêm slide: <English reason>" line, pick
+      // the wrapper language from what the agent actually returned, so the
+      // whole message is internally consistent.
+      const replyLang = suggestions.length > 0 ? inferOutputLanguage(suggestions.map((d) => d.reason).join(" ")) : lang;
       return {
-        reply: dependencyConfirmationReply(lang, data.suggested_dependencies || []),
+        reply: dependencyConfirmationReply(replyLang, suggestions),
         citedPages: data.selected_slide_ids || slideIds,
         cacheHit: false,
         toolCalls,

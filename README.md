@@ -1,24 +1,5 @@
 # Mini Hackathon AI — Batch 03
 
-## Nhóm: AI Visionary Tech
-
-🔲 **CẦN NHÓM ĐIỀN đầy đủ mã HV + xác nhận khớp tên/handle** — phân công dưới đây đã
-chốt tại canvas CP1 (xem [`canvas.md`](./canvas.md) dòng 7), nhưng **có 1 điểm cần
-nhóm tự xác nhận**: bảng GitHub/Discord handle trước đó có 4 handle + 1 dòng tên đầy đủ
-(Nguyễn Thừa Tuân) = 5 dòng, còn canvas liệt kê 5 tên gồm cả **Duy** — chưa rõ Duy khớp
-với handle nào trong 4 handle cũ, hay là người thứ 5 chưa có handle ghi nhận. Mã HV vẫn
-cần điền cho tất cả trừ Tuân.
-
-| Mã HV | Họ tên | Phần phụ trách |
-|---|---|---|
-| 2A202601330 | Nguyễn Thừa Tuân (GitHub/Discord: `Tuannt04`?) | Build (codebase) |
-| 🔲 | Việt (GitHub/Discord: `thevietofficial-coder`) | Build (codebase) |
-| 🔲 | Minh (GitHub/Discord: `MinhHA04`) | Prompt |
-| 🔲 | Nghĩa (GitHub/Discord: `trongnghia0811haui-nice`) | Spec |
-| 🔲 | Duy (🔲 handle chưa xác nhận) | Validation |
-
-Repo nộp bài: `github.com/NgDuyyy/K4-hackathon-SilverFlag-E403`
-
 **SPEC → Prototype → Demo.** Đây không phải cuộc thi code — đây là cuộc thi **tư duy sản phẩm AI**.
 
 - Thời lượng: **1,5 ngày** (một ngày build + một buổi demo)

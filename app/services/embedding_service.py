@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import math
 
 from openai import OpenAI
@@ -8,6 +9,8 @@ from openai import OpenAI
 from app.config import get_settings
 from app.repositories.slide_repository import list_slides
 from app.schemas import SlideRecord
+
+logger = logging.getLogger(__name__)
 
 
 def embed_texts(texts: list[str]) -> list[list[float]]:
@@ -35,7 +38,12 @@ def build_slide_embeddings(lecture_id: str) -> None:
         collection = _get_collection("slide_embeddings")
         collection.upsert(ids=ids, embeddings=embeddings, metadatas=metadatas, documents=documents)
     except Exception:
-        # Chroma is an optimization for the demo; string fallback search still works.
+        # Chroma is an optimization for the demo; BM25 fallback search still
+        # works without it. Still logged, not silently swallowed -- e.g. an
+        # embedding-dimension mismatch (mixing real OpenAI embeddings with the
+        # local hash fallback used when no API key is configured) raises here
+        # and previously vanished with no trace at all.
+        logger.exception("build_slide_embeddings: failed to upsert embeddings for lecture_id=%s", lecture_id)
         return
 
 

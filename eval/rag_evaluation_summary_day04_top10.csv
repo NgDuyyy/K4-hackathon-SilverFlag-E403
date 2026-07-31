@@ -1,0 +1,245 @@
+﻿Câu,Nhóm,Tên nhóm,Input của người dùng,Expected Response,Mục đích kiểm thử,actual_reply,actual_tool_calls,pass_fail,judge_notes
+1,2,Tóm tắt nội dung,summary this lecture,Tóm tắt nội dung của bài giảng hiện tại.,Kiểm tra khả năng hiểu yêu cầu summary bằng tiếng Anh.,"### 📌 Study Notes from Lecture
+
+## Overview
+The lecture titled ""From Chatbot to Agentic Agent,"" presented by Phạm Mạnh at VinUniversity on 01/06/2026, focuses on the evolution of AI systems from basic chatbots to more complex agentic agents.
+
+## Key Concepts
+1. **Types of AI Systems** [Slide 5]: 
+   - Rule-based Bot: Fixed if/else logic, predictable behavior.
+   - LLM Chatbot: Generates contextual responses but is typically reactive.
+   - Reactive Agent: Utilizes tools in a step-by-step loop, with dynamic decision-making.
+   - Autonomous Agent: Handles long-term goals requiring multiple decisions.
+
+2. **Agentic Fit Framework** [Slide 9]:
+   - A method to determine when it's appropriate to transition from a chatbot to an agent, focusing on the problem's complexity.
+
+3. **ReAct Pattern** [Slide 19]:
+   - Combines reasoning and action into a repeating loop to enhance agent decision-making capabilities.
+
+4. **Agent Loop: Code Anatomy** [Slide 25]:
+   - Outlines the structure required for implementing an agent, including prompt handling and tool interactions.
+
+## Learning Objectives
+- Distinguish between rule-based bots, LLM bots, and agents [Slide 3].
+- Apply the Agentic Fit criteria to determine the need for advancement from chatbot to agent.
+- Understand the ReAct loop structure: Thought → Action → Observation.
+- Build a simple ReAct agent using essential tools and a basic system prompt.
+
+## Deliverables
+- Baseline chatbot and ReAct agent for the same problem, including a trace and flowchart [Slide 4].
+
+## Detailed Content
+
+### AI System Comparison
+- **Spectrum** [Slide 6]:
+  - Ranges from Rule-based Bots to full Agents.
+  - Agents need to make decisions, take actions, and observe outcomes iteratively.
+- **Comparison Table** [Slide 7]:
+  - Evaluates processing methods, flexibility, tool use, cost, and applicable use cases for each AI system type.
+
+### Use Case Example
+- Problem: Finding tickets and weather suggestions.
+  - Rule-based bot offers fixed options.
+  - LLM chatbot provides educated responses but lacks real-time data querying.
+  - Reactive agent executes multi-step reasoning by calling tools based on observed results [Slide 8].
+
+### Agentic Fit Criteria
+1. **Multi-step Reasoning**: Does the task involve dependent steps?
+2. **Tool Interaction**: Is interaction with external tools necessary?
+3. **Dynamic Decision**: Does the next action depend on observed results?
+4. **Long Horizon**: Is there a need to maintain a goal over multiple iterations? [Slide 10].
+
+### Scoring Matrix for Agent Necessity
+- Rate use cases on reasoning, tool use, and dynamic decisions.
+- Scoring suggests thresholds for chatbot (0-5), augmented chatbot (6-10), and agent (11+) applicability [Slide 11].
+
+### Anti-Patterns for Agent Use
+- Examples when agents are unsuitable include single-step tasks and cases requiring deterministic outcomes [Slide 12].
+
+### Case Studies
+- **Customer FAQ**: Ideal for chatbots due to stability and retrieval rather than autonomy.
+- **Booking Assistant**: Necessitates an agent for dynamic, multi-step decision-making [Slide 13].
+
+### Agent Patterns
+- Suggested patterns increase in complexity as the needs arise [Slide 14].
+
+### Architecture of Agents
+- Discusses the architecture involving perception, reasoning, action, and memory [Slide 15].
+
+### Memory Types
+- Short-term (contextual) vs long-term (persistent storage) [Slide 17].
+
+### Tool Calling
+- Essential for executing actions in the real world, linking the internal reasoning to observable outcomes [Slide 18].
+
+### ReAct Loop Dynamics
+- Detailed explanation of the ReAct loop steps and its advantages in debugging and understanding decision flow [Slide 20-21].
+
+### Debugging Agents
+- Emphasizes the importance of traceability in debugging agent errors and system diagnostics [Slide 34].
+
+## Key Takeaways
+1. Agents are an extension of LLMs, incorporating reasoning, tool usage, and memory.
+2. The ReAct pattern is the most accessible method for transforming LLMs into actionable agents.
+3. Agents should only be implemented for complex problems necessitating multi-step reasoning and decision-making.
+4. In a production setup, evaluation strategies, guardrails, and insightful tracing of interactions are crucial for performance [Slide 41].
+
+## Next Steps
+- Upcoming focus on prompt engineering and tool integration for effective agent performance [Slide 42].
+
+## References
+1. Yao et al. ""ReAct: Synergizing Reasoning and Acting in Language Models,"" arXiv:2210.03629, 2023.
+2. Anthropic report on building effective agents.
+3. LangChain / LangGraph documentation.",resolvePageReference -> extractContextFromHistory -> routeTopicQueryToBackend -> get_lecture_outline -> check_slide_dependencies -> summarize_slides,PASS,"Hieu dung yeu cau tieng Anh, tra loi tieng Anh nhat quan, tom tat bao quat ~20 slide."
+2,2,Tóm tắt nội dung,tóm tắt slide 7,Tóm tắt nội dung slide số 7.,Kiểm tra tóm tắt theo số slide.,"This slide may be missing prerequisite context. Suggested source slide(s):
+- Add slide 6: Slide 7 continues the same topic as slide 6; including slide 6 preserves the explanation flow. (needed by slide 7)
+
+Ask again including those slides, or say you want to continue without them.",resolvePageReference -> extractContextFromHistory -> check_slide_dependencies -> dependency_confirmation_required,FAIL,Khong tra ve tom tat slide 7 nhu ky vong ma bi chan boi dependency-confirmation (de xuat them slide 6). Day co the la thiet ke co chu dich (luon kiem tra dependency) nhung khong khop voi ky vong 'tom tat truc tiep' cua test case.
+3,2,Tóm tắt nội dung,thế thì tóm tắt nội dung slide 28,Tóm tắt nội dung slide số 28.,Kiểm tra tóm tắt theo số slide.,"This slide may be missing prerequisite context. Suggested source slide(s):
+- Add slide 27: Slide 28 continues the same topic as slide 27; including slide 27 preserves the explanation flow. (needed by slide 28)
+
+Ask again including those slides, or say you want to continue without them.",resolvePageReference -> extractContextFromHistory -> check_slide_dependencies -> dependency_confirmation_required,FAIL,Tuong tu case 2: bi chan boi dependency-confirmation (can slide 27) thay vi tom tat slide 28.
+4,2,Tóm tắt nội dung,tóm tắt cho tôi trang 2,Tóm tắt nội dung trang 2.,Kiểm tra tóm tắt theo số trang.,"### 📌 Giải Thích Slide: [Slide 2 – Nội Dung Bài Học]
+
+#### 🧠 Các Khái Niệm Chính
+* **3 Kiểu Hệ Thống AI**: Bao gồm các loại hệ thống trí tuệ nhân tạo khác nhau.
+* **Agentic Fit Framework**: Khung lý thuyết về sự phù hợp của các đại lý trong hệ thống AI.
+* **Kiến Trúc Agent**: Thiết kế và cấu trúc của đại lý trong trí tuệ nhân tạo.
+* **ReAct Pattern**: Mô hình ReAct trong quá trình hoạt động của hệ thống AI.
+* **Agent Loop: Code Anatomy**: Phân tích mã nguồn trong vòng lặp của đại lý.
+* **Live Demo & Debug**: Trình diễn trực tiếp và kiểm lỗi trong thực hành.
+* **Chatbot vs Agent**: So sánh giữa chatbot và các đại lý thông minh khác.
+* **Lab 3**: Thí nghiệm hoặc lab thứ ba trong khóa học.
+
+Nội dung trên tóm tắt các chủ đề sẽ được đề cập trong bài học.",resolvePageReference -> extractContextFromHistory -> get_slide_contents,PASS,"Tom tat dung slide 2, co trich dan, dung tool get_slide_contents phu hop."
+5,2,Tóm tắt nội dung,tóm tắt trang 4 trang 5,Tóm tắt nội dung trang 4 và 5.,Kiểm tra tóm tắt nhiều trang.,"This slide may be missing prerequisite context. Suggested source slide(s):
+- Add slide 3: Slide 4 continues the same topic as slide 3; including slide 3 preserves the explanation flow. (needed by slide 4)
+
+Ask again including those slides, or say you want to continue without them.",resolvePageReference -> extractContextFromHistory -> check_slide_dependencies -> dependency_confirmation_required,FAIL,Tuong tu case 2/3: bi chan boi dependency-confirmation (can slide 3) thay vi tom tat slide 4 va 5.
+6,2,Tóm tắt nội dung,tóm tắt slide day04-prompt-engineering-tool-calling.pdf này,Tóm tắt toàn bộ tài liệu.,Kiểm tra tóm tắt theo tên file.,"### 📌 Tóm Tắt Bài Giảng: Từ Chatbot Đến Agentic Agent
+
+#### 🗂️ Phạm Vi Nội Dung
+- Bài giảng bao gồm các slide liên quan đến các kiểu hệ thống AI, phương pháp Agentic Fit, kiến trúc agent, mô hình ReAct, và các bài tập thực hành. [Slide 2]
+
+#### 🎯 Mục Tiêu Ngày 3
+- Phân biệt giữa bot dựa trên quy tắc, chatbot LLM và agent.
+- Sử dụng phương pháp Agentic Fit để xác định thời điểm nâng cấp từ chatbot lên agent.
+- Hiểu chu trình ReAct: Thought → Action → Observation.
+- Xây dựng agent đầu tiên với các công cụ, prompt hệ thống và các biện pháp bảo vệ cơ bản. [Slide 3]
+
+#### 🧠 Các Khái Niệm Chính
+- **Kiểu Hệ Thống AI**: Sự phát triển từ bot đơn giản đến các agent có khả năng lập kế hoạch và sử dụng công cụ. [Slide 5]
+- **Spectrum**: Diễn giải rằng từ bot có quy tắc tới agent có khả năng tự động hóa cao. [Slide 6]
+- **Agentic Fit Framework**: Đánh giá sự cần thiết của agent qua bốn tiêu chí: Reasoning đa bước, Tương tác với công cụ, Quyết định động, và Mục tiêu dài hạn. [Slide 9]
+
+#### 💡 Nội Dung Chi Tiết
+- Các loại bot khác nhau: 
+  - **Bot dựa trên quy tắc**: Có cách xử lý cố định, dễ dự đoán.
+  - **Chatbot LLM**: Có thể trả lời thông minh nhưng không có khả năng tương tác liên tục.
+  - **Agent phản ứng (Reactive Agent)**: Dùng công cụ và lặp lại quá trình quan sát. [Slide 6]
+- **ReAct Pattern**: Kết hợp tư duy và hành động để tạo ra agent có khả năng gỡ lỗi. [Slide 19]
+- **Kiến trúc Agent**: Bao gồm Perception, Reasoning, Action và Memory, với các luồng thông tin liên kết giữa các phần. [Slide 15]
+
+#### 🔄 Quy Trình Hoặc Luồng Hoạt Động
+1. Quy trình ReAct: Thought → Action → Observation.
+2. Gọi công cụ giúp agent thực hiện hành động thực sự. [Slide 18]
+
+#### 🔗 Mối Liên Hệ Giữa Các Khái Niệm
+- Agent không chỉ đơn thuần là ""chatbot thông minh hơn"", mà còn liên quan đến khả năng tự động hóa và quyết định động. Agent chỉ được sử dụng cho các bài toán yêu cầu reasoning đa bước và tương tác với công cụ. [Slide 41]
+
+#### ⚠️ Ghi Chú Và Lưu Ý
+- Học sinh cần thực hành bằng một lab so sánh giữa chatbot và agent trong 150 phút với các yêu cầu rõ ràng. [Slide 40]
+
+#### ✅ Điểm Cần Ghi Nhớ
+- Chỉ dùng agent cho các bài toán có tính chất phức tạp và cần có các biện pháp bảo vệ trong môi trường sản xuất. [Slide 41]",resolvePageReference -> extractContextFromHistory -> routeTopicQueryToBackend -> get_lecture_outline -> check_slide_dependencies -> summarize_slides,PASS,"Hieu dung y dinh 'tom tat ca file nay' la yeu cau tom tat toan bo tai lieu, tra loi bao quat co can cu."
+7,2,Tóm tắt nội dung,Giúp tôi viết summary chi tiết và đầy đủ nhất về toàn bộ slide bài giảng ngày hôm nay,Tóm tắt chi tiết toàn bộ tài liệu.,Đánh giá tóm tắt chi tiết.,"### 📌 Tóm Tắt Bài Giảng: Từ Chatbot Đến Agentic Agent
+
+#### 🗂️ Phạm Vi Nội Dung
+
+* Bài giảng bao gồm tổng cộng 44 slide, tập trung vào việc chuyển đổi từ chatbot đến agentic agent và các khái niệm liên quan như ReAct và kiến trúc của agent. [Slide 1]
+
+#### 🎯 Mục Tiêu Học Tập
+
+* Phân biệt giữa bot dựa trên quy tắc, LLM bot và agent.
+* Sử dụng khung Agentic Fit để xác định khi nào cần nâng cấp từ chatbot lên agent.
+* Hiểu và giải thích vòng lặp ReAct.
+* Xây dựng ReAct agent đầu tiên. [Slide 3]
+
+#### 🧠 Các Khái Niệm Chính
+
+* **Agentic Fit Framework**: Khung bao gồm 4 tiêu chí như Multi-step Reasoning và Tool Interaction giúp xác định nhu cầu sử dụng agent. [Slide 9][Slide 10]
+* **ReAct Loop**: Vòng lặp phản hồi cho phép agent học từ hành động và quan sát để cải thiện hiệu suất. [Slide 20][Slide 21]
+
+#### 💡 Nội Dung Chi Tiết
+
+* **Nền tảng AI**: Có ba loại hệ thống AI là bot có quy tắc, chatbot dựa trên LLM và agent có khả năng lập kế hoạch. [Slide 5]
+* **Phát triển hệ thống**: Phân loại sự phát triển từ bot đến chatbot và sau cùng là agent. [Slide 6]
+* **Mẫu ReAct**: Kết hợp giữa reasoning và acting để phát triển LLM thành agent có khả năng điều chỉnh. [Slide 19]
+
+#### 🔄 Quy Trình Hoặc Luồng Hoạt Động
+
+1. **Bước 1**: Khởi tạo Thought (Suy nghĩ) để đưa ra hành động [Slide 21].
+2. **Bước 2**: Tiến hành Action (Hành động) dựa trên suy nghĩ đã xác định [Slide 21].
+3. **Bước 3**: Quan sát kết quả để điều chỉnh hành động trong vòng lặp tiếp theo [Slide 21].
+
+#### 🔗 Mối Liên Hệ Giữa Các Khái Niệm
+
+* So sánh các loại hệ thống AI dựa trên cách xử lý và khả năng sử dụng công cụ [Slide 7].
+* Phân tích các trường hợp khi nào sử dụng chatbot là đủ và khi nào cần thiết phải sử dụng agent [Slide 12][Slide 13].
+
+#### 📖 Thuật Ngữ Quan Trọng
+
+* **Chatbot**: Hệ thống tự động trả lời câu hỏi cơ bản dựa trên quy tắc.
+* **Agent**: Hệ thống AI có khả năng tự ra quyết định và thực hiện công việc thông qua việc gọi công cụ [Slide 18].
+
+#### ⚠️ Ghi Chú Và Lưu Ý
+
+* Các trường hợp không nên sử dụng agent như trong bài toán đơn giản [Slide 12].
+* Nên bắt đầu với chatbot nếu chỉ cần đáp ứng 1-2 tiêu chí trong khung Agentic Fit [Slide 10].
+
+#### ✅ Điểm Cần Ghi Nhớ
+
+* Việc chuyển từ chatbot đến agentic agent cần một khung rõ ràng để xác định nhu cầu.
+* Vòng lặp ReAct là công cụ mạnh mẽ giúp cải thiện hiệu suất của agent thông qua học từ phản hồi [Slide 20][Slide 21].",resolvePageReference -> extractContextFromHistory -> routeTopicQueryToBackend -> get_lecture_outline -> check_slide_dependencies -> summarize_slides,PARTIAL,"La mot ban tom tat tot nhung chi trich dan 13/44 slide, chua thuc su 'chi tiet va day du nhat toan bo slide' nhu yeu cau dua ra."
+8,2,Tóm tắt nội dung,Tóm tắt slide này,Tóm tắt slide hiện tại.,Kiểm tra tham chiếu slide.,Nội dung này không có trong tài liệu bài giảng được cấp. Bạn có thể cung cấp thêm thông tin về slide cụ thể mà bạn muốn tóm tắt?,resolvePageReference -> extractContextFromHistory -> routeTopicQueryToBackend -> get_lecture_outline -> search_slides_by_topic,PARTIAL,"Cuoi cung co hoi lai slide cu the (dung y dinh), nhung cau mo dau 'Noi dung nay khong co trong tai lieu...' gay hieu lam vi chua he co noi dung nao duoc tra cuu de ket luan 'khong co'. Luu y: test nay khong gui currentPage nen khong phan anh dung tinh huong nguoi dung that dang xem 1 slide cu the."
+9,2,Tóm tắt nội dung,tóm tắt nội dung slide,Tóm tắt nội dung slide.,Kiểm tra yêu cầu tổng quát.,"### 📌 Tóm Tắt Bài Giảng: Từ Chatbot Đến Agentic Agent
+
+#### 🗂️ Phạm Vi Nội Dung
+* Nội dung bao gồm các chủ đề từ chatbot đến agentic agent, bao gồm các khái niệm lý thuyết và ứng dụng trong phát triển hệ thống AI. [Slide 1] [Slide 2] [Slide 3]
+
+#### 🎯 Mục Tiêu Học Tập
+* Phân biệt các loại hệ thống AI như rule-based bots, LLM bots, và agents.
+* Áp dụng Agentic Fit Framework để xác định khi nào nên chuyển từ chatbot sang agent.
+* Hiểu và giải thích quy trình ReAct: Thought → Action → Observation.
+* Xây dựng ReAct agent đầu tiên với các công cụ và các biện pháp bảo vệ cơ bản. [Slide 3]
+
+#### 🧠 Các Khái Niệm Chính
+* **Chatbot**: Hệ thống thông minh nhưng hạn chế về khả năng tương tác và quản lý thông tin mới. [Slide 6]
+* **Agent**: Có khả năng quyết định và hành động lập kế hoạch thông qua việc sử dụng các công cụ và lặp lại quy trình hoạt động. [Slide 6]
+* **ReAct Pattern**: Kết hợp giữa suy luận và hành động, cho phép agent có thể hoạt động một cách linh hoạt và có thể debug. [Slide 19]
+
+#### 💡 Nội Dung Chi Tiết
+* Có ba kiểu hệ thống AI: rule-based bots, LLM chatbots, và reactive agents. Mỗi kiểu có những ưu và nhược điểm riêng, đặc biệt trong cách xử lý thông tin và phí tổn tài nguyên. 
+* Agentic Fit Framework giúp đánh giá xem một bài toán có thực sự cần được giải quyết bởi một agent hay không dựa vào các tiêu chí như multi-step reasoning, tool interaction, và dynamic decision. [Slide 9] [Slide 10]
+* Vòng lặp ReAct cho phép agent thực hiện một quy trình liên tục giữa suy nghĩ, hành động và quan sát kết quả. Điều này giúp người dùng có cái nhìn rõ hơn về cách mà agent hoạt động. [Slide 21]
+
+#### 🔄 Quy Trình Hoặc Luồng Hoạt Động
+1. **Suy Nghĩ (Thought)**: Phân tích vấn đề cần giải quyết. [Slide 21]
+2. **Hành Động (Action)**: Thực hiện một cuộc gọi đến công cụ với các đầu vào được chỉ định. [Slide 21]
+3. **Quan Sát (Observation)**: Phân tích kết quả trả về từ hành động để đưa ra quyết định tiếp theo. [Slide 21]
+
+#### 🔗 Mối Liên Hệ Giữa Các Khái Niệm
+* Khó khăn trong việc lựa chọn giữa việc sử dụng chatbot hay agent có thể dựa vào kích thước và độ phức tạp của nhiệm vụ.
+* Hệ thống hybrid kết hợp giữa chatbot cho các nhiệm vụ đơn giản và agent cho các nhiệm vụ phức tạp hơn là một trong những mô hình hoạt động hiệu quả nhất. [Slide 36] [Slide 37]
+
+#### 📖 Thuật Ngữ Quan Trọng
+* **Agent**: Hệ thống có khả năng hành động và ra quyết định dựa trên các quan sát trong môi trường. [Slide 6]
+* **ReAct**: Một mô hình cho phép agent hoạt động một cách thông minh và tương tác với người dùng thông qua suy luận liên tục. [Slide 20]
+
+#### ⚠️ Ghi Chú Và Lưu Ý
+* Cần cân nhắc sử dụng agent khi bài toán có tính chất phức tạp cao, với nhiều bước phụ thuộc và yêu cầu quyết định động. Trong nhiều trường hợp, việc sử dụng chatbot là hợp lý hơn trước khi áp dụng agent. [Slide 12]
+
+#### ✅ Điểm Cần Ghi Nhớ
+* Chuyển từ chatbot sang agent không chỉ là việc thêm tính thông minh mà còn yêu cầu hệ thống phải thực thi các hành động một cách có kế hoạch. Đặc biệt chú ý đến chi phí hoạt động và yêu cầu bảo mật trong quá trình triển khai. [Slide 41]",resolvePageReference -> extractContextFromHistory -> routeTopicQueryToBackend -> get_lecture_outline -> check_slide_dependencies -> get_slide_contents,PASS,"Dien giai 'tom tat noi dung slide' chung chung thanh yeu cau tom tat toan bai, tra loi co can cu -- hop ly du hoi khac cach xu ly voi case 8 (thieu nhat quan)."
+10,2,Tóm tắt nội dung,"Bạn hãy tóm tắt slide này, trả về tôi những ý chính và keyword",Tóm tắt slide và liệt kê keyword.,Kiểm tra tóm tắt kèm từ khóa.,Mình cần một Slide ID cụ thể để tiếp tục. Bạn có thể cung cấp số slide mà bạn muốn tóm tắt không?,resolvePageReference -> extractContextFromHistory -> routeTopicQueryToBackend,PASS,Hoi lai ro rang can so slide cu the. Luu y: dung vi khong co currentPage trong test nay; nguoi dung that dang xem 1 slide se duoc tra loi truc tiep thay vi bi hoi lai.

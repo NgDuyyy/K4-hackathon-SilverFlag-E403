@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 from app.schemas import SummarizeSlidesInput
+
+logger = logging.getLogger(__name__)
 from app.tools.check_dependencies import check_slide_dependencies
 from app.tools.get_lecture_outline import get_lecture_outline
 from app.tools.get_slide_contents import get_slide_contents
@@ -42,17 +45,27 @@ TOOLS = {
 
 
 def load_tool_yaml() -> list[dict]:
+    # `_fallback_tool_definitions()` below is a hand-duplicated copy of tool.yaml's
+    # content and drifts out of sync with it over time (e.g. description edits made
+    # only in tool.yaml). It exists purely so a broken/missing tool.yaml doesn't
+    # crash the agent -- any time it's actually used, that's a real regression the
+    # LLM is silently getting worse tool descriptions from, so it must be logged.
     yaml_path = Path(__file__).parent / "tool.yaml"
     if not yaml_path.exists():
+        logger.warning("load_tool_yaml: %s not found, using stale hardcoded fallback tool schema.", yaml_path)
         return _fallback_tool_definitions()
 
     try:
         import yaml
 
-        with yaml_path.open("r", encoding="utf-8") as f:
+        # utf-8-sig tolerates a leading BOM (e.g. from a Windows editor re-saving
+        # this file) instead of corrupting the "tools" top-level key and silently
+        # falling through to the except below.
+        with yaml_path.open("r", encoding="utf-8-sig") as f:
             data = yaml.safe_load(f)
             return data.get("tools", [])
     except Exception:
+        logger.exception("load_tool_yaml: failed to parse %s, using stale hardcoded fallback tool schema.", yaml_path)
         return _fallback_tool_definitions()
 
 
@@ -69,7 +82,7 @@ def _fallback_tool_definitions() -> list[dict]:
         },
         {
             "name": "search_slides_by_topic",
-            "description": "Search slides by topic query using vector embedding similarity or keyword matching.",
+            "description": "Search slides by topic query using a hybrid of vector embedding similarity (semantic/paraphrase matches) and BM25 keyword ranking (exact terms, codes, formulas), fused by rank. Use this whenever the student names a topic/concept instead of explicit slide numbers.",
             "parameters": {
                 "type": "object",
                 "properties": {

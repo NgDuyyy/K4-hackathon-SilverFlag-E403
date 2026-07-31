@@ -1,10 +1,13 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from pathlib import Path
 
 from openai import OpenAI
+
+logger = logging.getLogger(__name__)
 
 from app.config import get_settings
 from app.repositories.dependency_repository import list_dependencies, replace_dependencies, upsert_dependencies
@@ -41,11 +44,24 @@ def build_dependency_map(lecture_id: str) -> list[DependencyRecord]:
 def build_dependency_map_with_llm(lecture_id: str, slides) -> list[DependencyRecord]:
     settings = get_settings()
     lecture_md = settings.lectures_dir / lecture_id / "lecture.md"
-    if not settings.openai_api_key or not lecture_md.exists() or len(slides) > 40:
+    if not settings.openai_api_key:
+        logger.info("build_dependency_map_with_llm: no OPENAI_API_KEY, skipping LLM dependency map for %s", lecture_id)
+        return []
+    if not lecture_md.exists():
+        logger.info("build_dependency_map_with_llm: no lecture.md for %s, skipping LLM dependency map", lecture_id)
         return []
 
     markdown = lecture_md.read_text(encoding="utf-8")
     if len(markdown) > 80_000:
+        # The real constraint is context size, not slide count -- a 44-slide deck
+        # (this course's typical size) is ~29KB and well within budget. A slide-count
+        # cap here previously skipped the LLM entirely for every real lecture in the
+        # golden set, silently leaving dependency detection 100% heuristic-based.
+        logger.warning(
+            "build_dependency_map_with_llm: lecture.md too large (%d chars) for %s, skipping LLM dependency map",
+            len(markdown),
+            lecture_id,
+        )
         return []
 
     system = f"""You create slide dependency maps for lecture summarization.
@@ -76,6 +92,7 @@ Rules:
         )
         payload = json.loads(response.choices[0].message.content or "{}")
     except Exception:
+        logger.exception("build_dependency_map_with_llm: LLM dependency generation failed for %s", lecture_id)
         return []
 
     records: list[DependencyRecord] = []
