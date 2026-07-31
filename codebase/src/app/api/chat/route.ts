@@ -6,6 +6,10 @@ import type { ChatRequestBody, ChatResponseBody } from "@/types";
 
 export const runtime = "nodejs";
 
+// Keeps a spam/paste-bomb message from ballooning token cost and request
+// size — generous enough for any real question about a page.
+const MAX_MESSAGE_LENGTH = 2000;
+
 export async function POST(request: NextRequest) {
   let body: ChatRequestBody;
   try {
@@ -18,9 +22,30 @@ export async function POST(request: NextRequest) {
   }
 
   const { docId, message, currentPage } = body;
-  if (!docId || !message?.trim()) {
+
+  if (typeof docId !== "string" || !docId) {
     return NextResponse.json(
       { error: "docId and message are required." },
+      { status: 400 }
+    );
+  }
+  if (typeof message !== "string" || !message.trim()) {
+    return NextResponse.json(
+      { error: "docId and message are required." },
+      { status: 400 }
+    );
+  }
+  if (message.length > MAX_MESSAGE_LENGTH) {
+    return NextResponse.json(
+      {
+        error: `Message is too long (max ${MAX_MESSAGE_LENGTH} characters).`,
+      },
+      { status: 400 }
+    );
+  }
+  if (currentPage !== undefined && typeof currentPage !== "number") {
+    return NextResponse.json(
+      { error: "currentPage must be a number." },
       { status: 400 }
     );
   }

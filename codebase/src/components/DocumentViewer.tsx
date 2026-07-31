@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { UploadResponse } from "@/types";
 import UploadDropzone from "./UploadDropzone";
 import PdfPageCanvas from "./PdfPageCanvas";
@@ -21,9 +21,16 @@ export default function DocumentViewer({
 }: Props) {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Synchronous re-entry guard: `uploading` state only updates on the next
+  // render, so a second file dropped/picked in the same tick (rapid click,
+  // drag-and-drop firing twice) could slip past a state-only check and fire
+  // a second concurrent upload. A ref is read/written immediately.
+  const uploadInFlight = useRef(false);
 
   const handleFile = useCallback(
     async (file: File) => {
+      if (uploadInFlight.current) return;
+      uploadInFlight.current = true;
       setUploading(true);
       setError(null);
       try {
@@ -41,6 +48,7 @@ export default function DocumentViewer({
       } catch (err) {
         setError(err instanceof Error ? err.message : "Upload failed.");
       } finally {
+        uploadInFlight.current = false;
         setUploading(false);
       }
     },

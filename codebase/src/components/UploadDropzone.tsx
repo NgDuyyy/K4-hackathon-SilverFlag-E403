@@ -15,7 +15,7 @@ export default function UploadDropzone({ onFile, uploading, error }: Props) {
   const [dragging, setDragging] = useState(false);
 
   function handleFiles(files: FileList | null) {
-    if (!files || files.length === 0) return;
+    if (uploading || !files || files.length === 0) return;
     onFile(files[0]);
   }
 
@@ -23,7 +23,7 @@ export default function UploadDropzone({ onFile, uploading, error }: Props) {
     <div
       onDragOver={(e) => {
         e.preventDefault();
-        setDragging(true);
+        if (!uploading) setDragging(true);
       }}
       onDragLeave={() => setDragging(false)}
       onDrop={(e) => {
@@ -31,12 +31,15 @@ export default function UploadDropzone({ onFile, uploading, error }: Props) {
         setDragging(false);
         handleFiles(e.dataTransfer.files);
       }}
-      onClick={() => inputRef.current?.click()}
-      className={`flex w-full max-w-md cursor-pointer flex-col items-center gap-3 rounded-2xl border-2 border-dashed px-8 py-14 text-center transition ${
-        dragging
-          ? "border-accent-500 bg-accent-50"
-          : "border-slate-300 bg-white hover:border-accent-400 hover:bg-accent-50/40"
-      }`}
+      onClick={() => {
+        if (!uploading) inputRef.current?.click();
+      }}
+      aria-disabled={uploading}
+      className={`flex w-full max-w-md flex-col items-center gap-3 rounded-2xl border-2 border-dashed px-8 py-14 text-center transition ${
+        uploading
+          ? "cursor-not-allowed border-slate-200 bg-slate-50 opacity-70"
+          : "cursor-pointer border-slate-300 bg-white hover:border-accent-400 hover:bg-accent-50/40"
+      } ${dragging && !uploading ? "border-accent-500 bg-accent-50" : ""}`}
     >
       <div className="flex h-12 w-12 items-center justify-center rounded-full bg-accent-100 text-accent-600">
         <svg
@@ -65,6 +68,7 @@ export default function UploadDropzone({ onFile, uploading, error }: Props) {
         ref={inputRef}
         type="file"
         accept={ACCEPTED}
+        disabled={uploading}
         className="hidden"
         onChange={(e) => handleFiles(e.target.files)}
       />

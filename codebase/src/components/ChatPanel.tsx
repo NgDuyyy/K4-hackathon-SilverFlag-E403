@@ -12,6 +12,10 @@ interface Message {
   isError?: boolean;
 }
 
+// Mirrors MAX_MESSAGE_LENGTH in app/api/chat/route.ts — the server is the
+// authority (this only avoids a round trip to discover the limit).
+const MAX_MESSAGE_LENGTH = 2000;
+
 interface Props {
   doc: UploadResponse | null;
   currentPage: number;
@@ -37,7 +41,7 @@ export default function ChatPanel({ doc, currentPage }: Props) {
     } else {
       setMessages([]);
     }
-  }, [doc?.docId]);
+  }, [doc]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -178,6 +182,7 @@ export default function ChatPanel({ doc, currentPage }: Props) {
             }}
             disabled={!doc || sending}
             rows={1}
+            maxLength={MAX_MESSAGE_LENGTH}
             placeholder={
               doc ? 'e.g. "Summarize page 3"' : "Upload a document first…"
             }

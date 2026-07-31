@@ -9,8 +9,20 @@ interface Props {
 }
 
 // Cache the parsed PDF per docId so paging back and forth doesn't re-fetch
-// or re-parse the whole file each time.
+// or re-parse the whole file each time. Capped so opening many different
+// documents in one browser session doesn't hold every one in memory forever
+// (each viewed doc is replaced wholesale in the app, so old cache entries
+// are pure waste once a new document is loaded).
 const docCache = new Map<string, Promise<PDFDocumentProxy>>();
+const MAX_CACHED_DOCS = 3;
+
+function cacheDoc(docId: string, loadPromise: Promise<PDFDocumentProxy>) {
+  if (docCache.size >= MAX_CACHED_DOCS && !docCache.has(docId)) {
+    const oldestKey = docCache.keys().next().value;
+    if (oldestKey !== undefined) docCache.delete(oldestKey);
+  }
+  docCache.set(docId, loadPromise);
+}
 
 export default function PdfPageCanvas({ docId, pageNumber }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -19,6 +31,13 @@ export default function PdfPageCanvas({ docId, pageNumber }: Props) {
 
   useEffect(() => {
     let cancelled = false;
+    // pdfjs's page.render() returns a cancellable RenderTask. Setting a
+    // boolean flag alone doesn't stop an in-flight render — without calling
+    // .cancel(), a slow render for a page the user has already navigated
+    // away from can still finish and paint over whatever the newer render
+    // just drew onto the same <canvas> element (a real race hit by rapid
+    // Next/Previous clicking).
+    let renderTask: { cancel: () => void } | null = null;
 
     async function render() {
       setLoading(true);
@@ -37,7 +56,7 @@ export default function PdfPageCanvas({ docId, pageNumber }: Props) {
         let loadPromise = docCache.get(docId);
         if (!loadPromise) {
           loadPromise = pdfjsLib.getDocument(`/api/file/${docId}`).promise;
-          docCache.set(docId, loadPromise);
+          cacheDoc(docId, loadPromise);
         }
         const pdf = await loadPromise;
         if (cancelled) return;
@@ -64,9 +83,16 @@ export default function PdfPageCanvas({ docId, pageNumber }: Props) {
         canvas.width = viewport.width;
         canvas.height = viewport.height;
 
-        await page.render({ canvasContext: context, viewport }).promise;
+        const task = page.render({ canvasContext: context, viewport });
+        renderTask = task;
+        await task.promise;
         if (!cancelled) setLoading(false);
       } catch (err) {
+        // A cancelled render task rejects its promise by design — that's
+        // expected cleanup noise, not a failure to surface to the user.
+        const isCancellation =
+          err instanceof Error && err.name === "RenderingCancelledException";
+        if (isCancellation) return;
         console.error("PDF render failed:", err);
         if (!cancelled) {
           setError("Could not render this page.");
@@ -78,6 +104,7 @@ export default function PdfPageCanvas({ docId, pageNumber }: Props) {
     render();
     return () => {
       cancelled = true;
+      renderTask?.cancel();
     };
   }, [docId, pageNumber]);
 
